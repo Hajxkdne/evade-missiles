@@ -101,7 +101,8 @@ const CFG = {
   player: {
     pixel: 2,          // 心形像素格边长
     speed: 200,        // 移动速度 px/s
-    hitR: 7,           // 受击判定半径（略小于视觉体积）
+    hitR: 7,           // 受击胶囊半径（机身粗细）
+    hitHalfLen: 24,    // 受击胶囊半长（沿机头方向）
     maxHp: 20,
     invuln: 1.0,       // 受击后无敌秒数
     color: '#ff1b1b',
@@ -140,6 +141,7 @@ const CFG = {
 
     damage: { fixed: 1, gimbal: 2 },
     life: 9.0,
+    hitHalfLen: 24,    // 导弹受击胶囊半长
 
     /* 二次点火：只给新式弹，点火前 0.5s 尾焰闪烁预兆 */
     secondStage: {
@@ -209,6 +211,32 @@ const norm = a => {              // 角度归一化到 [-π, π)
   return a - Math.PI;
 };
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+function segPointDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  if (l2 === 0) return (px - ax) ** 2 + (py - ay) ** 2;
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1);
+  const qx = ax + dx * t;
+  const qy = ay + dy * t;
+  return (px - qx) ** 2 + (py - qy) ** 2;
+}
+
+function segSegDist2(ax, ay, bx, by, cx, cy, dx, dy) {
+  const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+      ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(
+    segPointDist2(ax, ay, cx, cy, dx, dy),
+    segPointDist2(bx, by, cx, cy, dx, dy),
+    segPointDist2(cx, cy, ax, ay, bx, by),
+    segPointDist2(dx, dy, ax, ay, bx, by),
+  );
+}
 
 /* ---------- 画布 ---------- */
 const canvas = document.getElementById('game');
@@ -566,6 +594,7 @@ function spawnMissile() {
     })),
     dead: false,
     radius: 6,
+    hitHalf: CFG.missile.hitHalfLen,
   });
 }
 
@@ -831,10 +860,20 @@ function step(dt) {
   for (const m of missiles) updateMissile(m, dt);
   missiles = missiles.filter(m => !m.dead);
 
-  // 受击判定（无敌期间穿透）
+  // 受击判定（沿机身/弹体的胶囊，无敌期间穿透）
+  const pd = PLANE_DIRS[player.dir] || PLANE_DIRS.l;
+  const pax = player.x - Math.cos(pd.ang) * CFG.player.hitHalfLen;
+  const pay = player.y - Math.sin(pd.ang) * CFG.player.hitHalfLen;
+  const pbx = player.x + Math.cos(pd.ang) * CFG.player.hitHalfLen;
+  const pby = player.y + Math.sin(pd.ang) * CFG.player.hitHalfLen;
   if (player.inv <= 0) {
     for (const m of missiles) {
-      if (dist(m.x, m.y, player.x, player.y) < m.radius + CFG.player.hitR) {
+      const m1x = m.x - Math.cos(m.heading) * m.hitHalf;
+      const m1y = m.y - Math.sin(m.heading) * m.hitHalf;
+      const m2x = m.x + Math.cos(m.heading) * m.hitHalf;
+      const m2y = m.y + Math.sin(m.heading) * m.hitHalf;
+      const rr = CFG.player.hitR + m.radius;
+      if (segSegDist2(pax, pay, pbx, pby, m1x, m1y, m2x, m2y) < rr * rr) {
         m.dead = true;
         boom(m.x, m.y, true);
         player.hp -= CFG.missile.damage[m.type];
@@ -1044,13 +1083,13 @@ const missileCoastArt = new Image();
 missileCoastArt.src = MISSILE_COAST_ART;
 
 const PLANE_DIRS = {
-  l:  { face: 1,  rot: 0 },
-  r:  { face: -1, rot: 0 },
-  ul: { face: 1,  rot: Math.PI / 4 },
-  ur: { face: -1, rot: Math.PI / 4 },
-  dl: { face: 1,  rot: -Math.PI / 4 },
-  dr: { face: -1, rot: -Math.PI / 4 },
-  d:  { face: 1,  rot: -Math.PI / 2 },
+  l:  { face: 1,  rot: 0, ang: Math.PI },
+  r:  { face: -1, rot: 0, ang: 0 },
+  ul: { face: 1,  rot: Math.PI / 4, ang: -3 * Math.PI / 4 },
+  ur: { face: -1, rot: Math.PI / 4, ang: -Math.PI / 4 },
+  dl: { face: 1,  rot: -Math.PI / 4, ang: 3 * Math.PI / 4 },
+  dr: { face: -1, rot: -Math.PI / 4, ang: Math.PI / 4 },
+  d:  { face: 1,  rot: -Math.PI / 2, ang: Math.PI / 2 },
 };
 
 function drawPlane(x, y, dir, alpha) {
@@ -1194,6 +1233,20 @@ function drawDebug() {
                m.y + Math.sin(m.heading) * m.speed * 0.25);
     ctx.stroke();
 
+    // 受击胶囊
+    const mh = m.hitHalf;
+    const m1x = m.x - Math.cos(m.heading) * mh;
+    const m1y = m.y - Math.sin(m.heading) * mh;
+    const m2x = m.x + Math.cos(m.heading) * mh;
+    const m2y = m.y + Math.sin(m.heading) * mh;
+    ctx.strokeStyle = 'rgba(255,160,80,0.5)';
+    ctx.beginPath();
+    ctx.moveTo(m1x, m1y);
+    ctx.lineTo(m2x, m2y);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(m1x, m1y, m.radius, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(m2x, m2y, m.radius, 0, TAU); ctx.stroke();
+
     // FOV 判定线（实际窄视场）
     ctx.strokeStyle = m.locked ? 'rgba(0,230,255,0.85)' : 'rgba(255,70,70,0.55)';
     ctx.beginPath();
@@ -1228,11 +1281,17 @@ function drawDebug() {
     ctx.stroke();
   }
 
-  // 受击判定圈
+  // 受击胶囊（沿机头方向）
+  const pd = PLANE_DIRS[player.dir] || PLANE_DIRS.l;
+  const hax = Math.cos(pd.ang) * CFG.player.hitHalfLen;
+  const hay = Math.sin(pd.ang) * CFG.player.hitHalfLen;
   ctx.strokeStyle = 'rgba(255,60,60,0.9)';
   ctx.beginPath();
-  ctx.arc(player.x, player.y, CFG.player.hitR, 0, TAU);
+  ctx.moveTo(player.x - hax, player.y - hay);
+  ctx.lineTo(player.x + hax, player.y + hay);
   ctx.stroke();
+  ctx.beginPath(); ctx.arc(player.x - hax, player.y - hay, CFG.player.hitR, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(player.x + hax, player.y + hay, CFG.player.hitR, 0, TAU); ctx.stroke();
 
   const locked = missiles.filter(m => m.locked).length;
   ctx.font = 'bold 11px ' + FONT;
