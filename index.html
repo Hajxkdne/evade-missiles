@@ -152,7 +152,7 @@ const CFG = {
 
     /* 高级弹“闭眼”IRCCM：热焰弹进入导引头窄视场后，
        暂时关闭导引头按当前航向直飞，过一会再开机搜索。 */
-    blinkTime: 0.6,
+    blinkTime: 0.4,
     blinkCooldown: 1.2,
   },
 
@@ -223,19 +223,8 @@ function fit() {
 addEventListener('resize', fit);
 fit();
 
-/* ---------- 心形像素图 ---------- */
-const HEART = [
-  '.##...##.',
-  '#########',
-  '#########',
-  '#########',
-  '.#######.',
-  '..#####..',
-  '...###...',
-  '....#....',
-];
-const HEART_W = 9 * CFG.player.pixel;
-const HEART_H = HEART.length * CFG.player.pixel;
+/* ---------- 玩家飞机 ---------- */
+const PLAYER_R = 16;
 
 /* ---------- 运行时状态 ---------- */
 let state = 'title';        // title | play | dead
@@ -291,6 +280,7 @@ function startGame() {
     flareCd: 0,
     vx: 0,
     vy: 0,
+    angle: -Math.PI / 2,
   };
   missiles = [];
   flares = [];
@@ -626,14 +616,12 @@ function updateMissile(m, dt) {
   } else {
     // 高级弹闭眼：热焰弹进入导引头窄视场
     if (m.type === 'gimbal' && m.blindCooldown <= 0) {
-      const aim = Math.atan2(player.y - m.y, player.x - m.x);
-      const look = m.heading + clamp(norm(aim - m.heading), -m.halfAngle, m.halfAngle);
       for (const f of flares) {
         const dx = f.x - m.x;
         const dy = f.y - m.y;
         const d2 = dx * dx + dy * dy;
         if (d2 > m.fovLen * m.fovLen || d2 < 1) continue;
-        if (Math.abs(norm(Math.atan2(dy, dx) - look)) > m.drawHalfAngle) continue;
+        if (Math.abs(norm(Math.atan2(dy, dx) - m.seekerAngle)) > m.drawHalfAngle) continue;
         m.blindT = C.blinkTime;
         m.blindCooldown = C.blinkCooldown;
         m.target = null;
@@ -664,9 +652,8 @@ function updateMissile(m, dt) {
       }
 
       // 三角朝向：固定弹随机头；万向架弹跟随弹-目标连线，最多摆 ±半角
-      if (m.type === 'gimbal') {
-        const ref = target || player;
-        const look = Math.atan2(ref.y - m.y, ref.x - m.x);
+      if (m.type === 'gimbal' && target) {
+        const look = Math.atan2(target.y - m.y, target.x - m.x);
         m.seekerAngle = norm(m.heading + clamp(norm(look - m.heading), -m.halfAngle, m.halfAngle));
       } else {
         m.seekerAngle = m.heading;
@@ -803,14 +790,15 @@ function step(dt) {
     const len = Math.hypot(mx, my);
     player.vx = (mx / len) * CFG.player.speed;
     player.vy = (my / len) * CFG.player.speed;
+    player.angle = Math.atan2(player.vy, player.vx);
     player.x += player.vx * dt;
     player.y += player.vy * dt;
   } else {
     player.vx = 0;
     player.vy = 0;
   }
-  player.x = clamp(player.x, INNER.x + HEART_W / 2 + 1, INNER.r - HEART_W / 2 - 1);
-  player.y = clamp(player.y, INNER.y + HEART_H / 2 + 1, INNER.b - HEART_H / 2 - 1);
+  player.x = clamp(player.x, INNER.x + PLAYER_R, INNER.r - PLAYER_R);
+  player.y = clamp(player.y, INNER.y + PLAYER_R, INNER.b - PLAYER_R);
 
   // 诱饵：侧向抛射 + 缓慢下落
   for (const f of flares) {
@@ -902,7 +890,6 @@ function drawSky() {
   ctx.fillRect(Math.round(W * 0.72) - 4, 58, 8, 8);
 
   for (const c of CLOUDS) drawCloud(c);
-  drawJet();
 }
 
 function drawCloud(c) {
@@ -915,47 +902,6 @@ function drawCloud(c) {
   ctx.fillRect(x, c.y, 52 * s, 10 * s);
   ctx.fillRect(x + 12 * s, c.y - 8 * s, 36 * s, 12 * s);
   ctx.fillRect(x + 24 * s, c.y - 14 * s, 22 * s, 10 * s);
-}
-
-function drawJet() {
-  const cx = W / 2;
-  const cy = 34 + Math.sin(clock * 1.3) * 2;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-Math.PI / 2);
-
-  // 尾焰
-  ctx.fillStyle = 'rgba(255,140,0,0.8)';
-  ctx.fillRect(-26, -2, 6, 4);
-  ctx.fillStyle = 'rgba(255,220,120,0.9)';
-  ctx.fillRect(-24, -1, 4, 2);
-
-  // 机翼
-  ctx.fillStyle = '#4a5763';
-  ctx.beginPath();
-  ctx.moveTo(-4, -3); ctx.lineTo(-24, -15); ctx.lineTo(-21, -6); ctx.lineTo(-3, 2);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-4, 3); ctx.lineTo(-24, 15); ctx.lineTo(-21, 6); ctx.lineTo(-3, -2);
-  ctx.closePath(); ctx.fill();
-
-  // 机身与机头
-  ctx.fillStyle = '#5c6b78';
-  ctx.fillRect(-20, -3, 40, 6);
-  ctx.beginPath();
-  ctx.moveTo(20, -3); ctx.lineTo(28, 0); ctx.lineTo(20, 3);
-  ctx.closePath();
-  ctx.fillStyle = '#7b8a96';
-  ctx.fill();
-
-  // 尾翼
-  ctx.fillStyle = '#3f4b56';
-  ctx.fillRect(-22, -6, 5, 12);
-
-  // 座舱
-  ctx.fillStyle = '#a9c2d6';
-  ctx.fillRect(-4, -2, 12, 4);
-  ctx.restore();
 }
 
 function drawHudBackdrop() {
@@ -976,20 +922,38 @@ function drawAmbient() {
   ctx.globalAlpha = 1;
 }
 
-function drawHeart(x, y, alpha) {
-  const p = CFG.player.pixel;
-  const ox = Math.round(x - HEART_W / 2);
-  const oy = Math.round(y - HEART_H / 2);
+/* 玩家飞机：代码绘制，按八向移动方向旋转，无需外部图片 */
+function drawPlane(x, y, angle, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
   ctx.globalAlpha = alpha;
+
+  // 机翼
+  ctx.fillStyle = '#8e1b1b';
+  ctx.fillRect(-7, -9, 10, 18);
+  // 尾翼
+  ctx.fillStyle = '#6f1414';
+  ctx.fillRect(-13, -6, 3, 12);
+  // 机身
   ctx.fillStyle = CFG.player.color;
-  for (let r = 0; r < HEART.length; r++) {
-    for (let c = 0; c < 9; c++) {
-      if (HEART[r][c] === '#') {
-        ctx.fillRect(ox + c * p, oy + r * p, p, p);
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
+  ctx.fillRect(-11, -3, 22, 6);
+  // 机头
+  ctx.beginPath();
+  ctx.moveTo(11, -3);
+  ctx.lineTo(16, 0);
+  ctx.lineTo(11, 3);
+  ctx.closePath();
+  ctx.fillStyle = '#ff6b5e';
+  ctx.fill();
+  // 座舱
+  ctx.fillStyle = '#d9f2ff';
+  ctx.fillRect(-3, -2, 6, 4);
+  // 尾焰
+  ctx.fillStyle = '#ffb300';
+  ctx.fillRect(-16, -2, 3, 4);
+
+  ctx.restore();
 }
 
 function drawFlare(f) {
@@ -1328,13 +1292,13 @@ function draw() {
   drawAmbient();
 
   if (state === 'title') {
-    drawHeart(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 1);
+    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, -Math.PI / 2, 1);
   } else {
     for (const f of flares) drawFlare(f);
     for (const m of missiles) drawMissile(m);
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
-      drawHeart(player.x, player.y, blink ? 0.25 : 1);
+      drawPlane(player.x, player.y, player.angle, blink ? 0.25 : 1);
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
