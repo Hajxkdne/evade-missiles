@@ -1,0 +1,13 @@
+# 本地参考素材 / 版权音频，不发布到 GitHub
+*.bank
+*.aac
+*.mid
+*.midi
+*.mp4
+*.wav
+*.ogg
+
+# 本地工具/系统文件
+.claude/
+Thumbs.db
+.DS_Store
