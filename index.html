@@ -281,7 +281,7 @@ function startGame() {
     flareCd: 0,
     vx: 0,
     vy: 0,
-    face: -1,
+    dir: 'l',
   };
   missiles = [];
   flares = [];
@@ -787,11 +787,18 @@ function step(dt) {
   if (keys.ArrowRight || keys.KeyD) mx += 1;
   if (keys.ArrowUp || keys.KeyW) my -= 1;
   if (keys.ArrowDown || keys.KeyS) my += 1;
+  if (my < 0 && mx === 0) my = 0; // 禁止垂直向上
   if (mx || my) {
     const len = Math.hypot(mx, my);
     player.vx = (mx / len) * CFG.player.speed;
     player.vy = (my / len) * CFG.player.speed;
-    if (mx) player.face = mx > 0 ? 1 : -1;
+    if (mx < 0 && my < 0) player.dir = 'ul';
+    else if (mx > 0 && my < 0) player.dir = 'ur';
+    else if (mx < 0 && my > 0) player.dir = 'dl';
+    else if (mx > 0 && my > 0) player.dir = 'dr';
+    else if (mx < 0) player.dir = 'l';
+    else if (mx > 0) player.dir = 'r';
+    else player.dir = 'd';
     player.x += player.vx * dt;
     player.y += player.vy * dt;
   } else {
@@ -1025,10 +1032,29 @@ const PLANE_ART = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAdCAYAAAA
 const planeArt = new Image();
 planeArt.src = PLANE_ART;
 
-function drawPlane(x, y, face, alpha) {
+const MISSILE_FLAME_ART = 'data:image/png;base64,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';
+const MISSILE_COAST_ART = 'data:image/png;base64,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';
+const missileFlameArt = new Image();
+missileFlameArt.src = MISSILE_FLAME_ART;
+const missileCoastArt = new Image();
+missileCoastArt.src = MISSILE_COAST_ART;
+
+const PLANE_DIRS = {
+  l:  { face: 1,  rot: 0 },
+  r:  { face: -1, rot: 0 },
+  ul: { face: 1,  rot: Math.PI / 4 },
+  ur: { face: -1, rot: -Math.PI / 4 },
+  dl: { face: 1,  rot: -Math.PI / 4 },
+  dr: { face: -1, rot: Math.PI / 4 },
+  d:  { face: 1,  rot: -Math.PI / 2 },
+};
+
+function drawPlane(x, y, dir, alpha) {
+  const d = PLANE_DIRS[dir] || PLANE_DIRS.l;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
-  ctx.scale(-face, 1); // 原图机头朝左
+  ctx.scale(d.face, 1);
+  ctx.rotate(d.rot);
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = false;
   if (planeArt.complete && planeArt.naturalWidth) {
@@ -1073,8 +1099,8 @@ function drawMissile(m) {
   ctx.globalAlpha = 1;
 
   // 导引头视场三角（窄视场）
-  const nx = m.x + Math.cos(m.heading) * 8;
-  const ny = m.y + Math.sin(m.heading) * 8;
+  const nx = m.x + Math.cos(m.heading) * 27;
+  const ny = m.y + Math.sin(m.heading) * 27;
 
   if (m.blindT > 0) {
     // 导引头闭眼：只留闭合指示，不显示视场
@@ -1125,43 +1151,20 @@ function drawMissile(m) {
   const prewarn = m.second && !m.secondUsed &&
     m.t >= warnStart && m.t < CFG.missile.secondStage.atTime;
 
-  if (m.powered) {
-    // 致密尾焰：动力段 + 二次点火时才喷
-    const f = 11 + Math.random() * 7;
-    ctx.fillStyle = '#ff5a00';
-    ctx.fillRect(-9 - f, -2.5, f, 5);
-    ctx.fillStyle = '#ffb000';
-    ctx.fillRect(-9 - f * 0.7, -1.5, f * 0.7, 3);
-    ctx.fillStyle = '#fff2b0';
-    ctx.fillRect(-9 - f * 0.35, -1, f * 0.35, 2);
-  } else if (prewarn) {
+  if (!m.powered && prewarn && Math.random() < 0.8) {
     // 二次点火前 0.5s 的尾焰闪烁预兆
-    if (Math.random() < 0.8) {
-      ctx.fillStyle = Math.random() < 0.5 ? '#ffd24a' : '#ff8a00';
-      ctx.fillRect(-10 - Math.random() * 5, rand(-2, 2), 2, 2);
-    }
+    ctx.fillStyle = Math.random() < 0.5 ? '#ffd24a' : '#ff8a00';
+    ctx.fillRect(-30 - Math.random() * 5, rand(-2, 2), 2, 2);
   }
 
-  // 尾翼
-  ctx.fillStyle = '#5f666d';
-  ctx.fillRect(-9, -3, 3, 6);
-
-  // 弹体：老式暗灰，新式亮灰
-  ctx.fillStyle = m.type === 'fixed' ? '#868d94' : '#d5dbe1';
-  ctx.fillRect(-8, -2, 12, 4);
-
-  // 弹头
-  ctx.beginPath();
-  ctx.moveTo(4, -2);
-  ctx.lineTo(9, 0);
-  ctx.lineTo(4, 2);
-  ctx.closePath();
-  ctx.fillStyle = m.type === 'fixed' ? '#b6bcc2' : '#eef2f6';
-  ctx.fill();
-
-  // 导引头：新式弹亮红点
-  ctx.fillStyle = m.type === 'gimbal' ? '#ff3b30' : '#2b2e33';
-  ctx.fillRect(3, -1, 2, 2);
+  // 带尾焰 / 无尾焰贴图，弹体中心对齐 m.x/m.y
+  const missileArt = m.powered ? missileFlameArt : missileCoastArt;
+  if (missileArt.complete && missileArt.naturalWidth) {
+    ctx.drawImage(missileArt, -33, -6, 60, 12);
+  } else {
+    ctx.fillStyle = m.type === 'fixed' ? '#868d94' : '#d5dbe1';
+    ctx.fillRect(-27, -2, 54, 4);
+  }
 
   ctx.restore();
 }
@@ -1322,7 +1325,7 @@ function drawTitle() {
   ctx.font = 'bold 15px ' + FONT;
   ctx.fillStyle = '#eef5fb';
   const x = INNER.cx - 176;
-  ctx.fillText('MOVE         ARROWS / WASD', x, INNER.cy + 8);
+  ctx.fillText('MOVE         ARROWS / WASD  (NO STRAIGHT UP)', x, INNER.cy + 8);
   ctx.fillText('FLARE DECOY  SPACE', x, INNER.cy + 30);
   ctx.fillText('DEBUG VIEW   TAB', x, INNER.cy + 52);
   ctx.fillText('MUTE         M', x, INNER.cy + 74);
@@ -1380,13 +1383,13 @@ function draw() {
   drawAmbient();
 
   if (state === 'title') {
-    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, -1, 1);
+    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 'l', 1);
   } else {
     for (const f of flares) drawFlare(f);
     for (const m of missiles) drawMissile(m);
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
-      drawPlane(player.x, player.y, player.face, blink ? 0.25 : 1);
+      drawPlane(player.x, player.y, player.dir, blink ? 0.25 : 1);
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
