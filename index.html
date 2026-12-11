@@ -224,7 +224,7 @@ addEventListener('resize', fit);
 fit();
 
 /* ---------- 玩家飞机 ---------- */
-const PLAYER_R = 16;
+const PLAYER_R = 20;
 
 /* ---------- 运行时状态 ---------- */
 let state = 'title';        // title | play | dead
@@ -929,29 +929,81 @@ function drawPlane(x, y, angle, alpha) {
   ctx.rotate(angle);
   ctx.globalAlpha = alpha;
 
-  // 机翼
+  // 45° 后掠主翼
   ctx.fillStyle = '#8e1b1b';
-  ctx.fillRect(-7, -9, 10, 18);
-  // 尾翼
-  ctx.fillStyle = '#6f1414';
-  ctx.fillRect(-13, -6, 3, 12);
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(3, s * 3);
+    ctx.lineTo(-13, s * 16);
+    ctx.lineTo(-17, s * 15);
+    ctx.lineTo(-8, s * 3);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 每侧 3 片翼刀
+  ctx.strokeStyle = '#5c0f0f';
+  ctx.lineWidth = 1;
+  for (const s of [-1, 1]) {
+    for (let i = 1; i <= 3; i++) {
+      const t = i / 4;
+      const wx = 3 - 16 * t;
+      const wy = s * (3 + 13 * t);
+      ctx.beginPath();
+      ctx.moveTo(wx + 1, wy);
+      ctx.lineTo(wx - 1.5, wy + s * 1.5);
+      ctx.stroke();
+    }
+  }
+
+  // 后掠平尾
+  ctx.fillStyle = '#b71c1c';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-12, s * 2);
+    ctx.lineTo(-20, s * 9);
+    ctx.lineTo(-23, s * 8);
+    ctx.lineTo(-16, s * 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // 机身
   ctx.fillStyle = CFG.player.color;
-  ctx.fillRect(-11, -3, 22, 6);
-  // 机头
+  ctx.fillRect(-16, -3, 30, 6);
+
+  // 后掠垂尾（俯视窄三角）
+  ctx.fillStyle = '#6f1414';
   ctx.beginPath();
-  ctx.moveTo(11, -3);
-  ctx.lineTo(16, 0);
-  ctx.lineTo(11, 3);
+  ctx.moveTo(-12, -1.5);
+  ctx.lineTo(-22, 0);
+  ctx.lineTo(-12, 1.5);
   ctx.closePath();
-  ctx.fillStyle = '#ff6b5e';
   ctx.fill();
+
+  // 圆形机头进气口
+  ctx.beginPath();
+  ctx.arc(14, 0, 2.6, 0, TAU);
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(14, 0, 1.3, 0, TAU);
+  ctx.fillStyle = '#cfd8dc';
+  ctx.fill();
+
   // 座舱
   ctx.fillStyle = '#d9f2ff';
-  ctx.fillRect(-3, -2, 6, 4);
-  // 尾焰
+  ctx.fillRect(3, -2, 7, 4);
+
+  // 尾喷口与尾焰
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fillRect(-18, -2, 3, 4);
   ctx.fillStyle = '#ffb300';
-  ctx.fillRect(-16, -2, 3, 4);
+  ctx.fillRect(-21, -2, 3, 4);
+
+  // 翼面红星
+  ctx.fillStyle = '#ffd54f';
+  for (const s of [-1, 1]) ctx.fillRect(-7, s * 9, 2, 2);
 
   ctx.restore();
 }
