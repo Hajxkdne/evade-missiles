@@ -310,6 +310,7 @@ function startGame() {
     vx: 0,
     vy: 0,
     dir: 'l',
+    moving: false,
   };
   missiles = [];
   flares = [];
@@ -832,6 +833,14 @@ function step(dt) {
     else if (mx < 0) player.dir = 'l';
     else if (mx > 0) player.dir = 'r';
     else player.dir = 'd';
+    player.moving = true;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+  } else if (player.moving) {
+    // 没有新方向：沿最后方向保持原速继续飞
+    const d = PLANE_DIRS[player.dir] || PLANE_DIRS.l;
+    player.vx = Math.cos(d.ang) * CFG.player.speed;
+    player.vy = Math.sin(d.ang) * CFG.player.speed;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
   } else {
@@ -1399,12 +1408,13 @@ function drawTitle() {
   ctx.fillText('SEEKER CONE = LOCK ZONE — STAY OUTSIDE', x, INNER.cy + 126);
   ctx.fillText('OLD: FIXED CONE, FOOLED BY FLARES', x, INNER.cy + 144);
   ctx.fillText('NEW: GIMBAL SEEKER, CLOSES EYES ON FLARES', x, INNER.cy + 162);
+  ctx.fillText('AFTER FIRST INPUT: KEEPS FLYING IN LAST DIRECTION', x, INNER.cy + 180);
 
   if (Math.floor(clock * 1.6) % 2 === 0) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 16px ' + FONT;
-    ctx.fillText('PRESS SPACE OR ENTER TO START', INNER.cx, INNER.cy + 196);
+    ctx.fillText('PRESS SPACE OR ENTER TO START', INNER.cx, INNER.cy + 214);
   }
   ctx.shadowBlur = 0;
 }
