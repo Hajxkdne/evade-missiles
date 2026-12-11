@@ -224,7 +224,7 @@ addEventListener('resize', fit);
 fit();
 
 /* ---------- 玩家飞机 ---------- */
-const PLAYER_R = 20;
+const PLAYER_R = 28;
 
 /* ---------- 运行时状态 ---------- */
 let state = 'title';        // title | play | dead
@@ -280,7 +280,8 @@ function startGame() {
     flareCd: 0,
     vx: 0,
     vy: 0,
-    angle: -Math.PI / 2,
+    face: 1,
+    pitch: 0,
   };
   missiles = [];
   flares = [];
@@ -790,12 +791,14 @@ function step(dt) {
     const len = Math.hypot(mx, my);
     player.vx = (mx / len) * CFG.player.speed;
     player.vy = (my / len) * CFG.player.speed;
-    player.angle = Math.atan2(player.vy, player.vx);
+    if (mx) player.face = mx > 0 ? 1 : -1;
+    player.pitch = my * 0.28;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
   } else {
     player.vx = 0;
     player.vy = 0;
+    player.pitch = 0;
   }
   player.x = clamp(player.x, INNER.x + PLAYER_R, INNER.r - PLAYER_R);
   player.y = clamp(player.y, INNER.y + PLAYER_R, INNER.b - PLAYER_R);
@@ -922,88 +925,99 @@ function drawAmbient() {
   ctx.globalAlpha = 1;
 }
 
-/* 玩家飞机：代码绘制，按八向移动方向旋转，无需外部图片 */
-function drawPlane(x, y, angle, alpha) {
+/* 银色歼-5侧视像素图；face=±1 左右镜像，pitch 为俯仰 */
+function drawPlane(x, y, face, pitch, alpha) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle);
+  ctx.scale(face, 1);
+  ctx.rotate(pitch);
   ctx.globalAlpha = alpha;
 
-  // 45° 后掠主翼
-  ctx.fillStyle = '#8e1b1b';
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(3, s * 3);
-    ctx.lineTo(-13, s * 16);
-    ctx.lineTo(-17, s * 15);
-    ctx.lineTo(-8, s * 3);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // 每侧 3 片翼刀
-  ctx.strokeStyle = '#5c0f0f';
+  // 机腹后掠翼
+  ctx.beginPath();
+  ctx.moveTo(7, 3);
+  ctx.lineTo(-10, 18);
+  ctx.lineTo(-19, 17);
+  ctx.lineTo(-10, 4);
+  ctx.closePath();
+  ctx.fillStyle = '#aab0b6';
+  ctx.fill();
+  ctx.strokeStyle = '#2f353a';
   ctx.lineWidth = 1;
-  for (const s of [-1, 1]) {
-    for (let i = 1; i <= 3; i++) {
-      const t = i / 4;
-      const wx = 3 - 16 * t;
-      const wy = s * (3 + 13 * t);
-      ctx.beginPath();
-      ctx.moveTo(wx + 1, wy);
-      ctx.lineTo(wx - 1.5, wy + s * 1.5);
-      ctx.stroke();
-    }
-  }
+  ctx.stroke();
 
   // 后掠平尾
-  ctx.fillStyle = '#b71c1c';
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(-12, s * 2);
-    ctx.lineTo(-20, s * 9);
-    ctx.lineTo(-23, s * 8);
-    ctx.lineTo(-16, s * 2);
-    ctx.closePath();
-    ctx.fill();
-  }
+  ctx.beginPath();
+  ctx.moveTo(-19, 0);
+  ctx.lineTo(-30, 5);
+  ctx.lineTo(-31, 3);
+  ctx.lineTo(-22, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#b4bac0';
+  ctx.fill();
+  ctx.stroke();
+
+  // 大后掠垂尾
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.lineTo(-17, -19);
+  ctx.lineTo(-24, -18);
+  ctx.lineTo(-22, -4);
+  ctx.closePath();
+  ctx.fillStyle = '#c7ccd1';
+  ctx.fill();
+  ctx.stroke();
 
   // 机身
-  ctx.fillStyle = CFG.player.color;
-  ctx.fillRect(-16, -3, 30, 6);
-
-  // 后掠垂尾（俯视窄三角）
-  ctx.fillStyle = '#6f1414';
   ctx.beginPath();
-  ctx.moveTo(-12, -1.5);
-  ctx.lineTo(-22, 0);
-  ctx.lineTo(-12, 1.5);
+  ctx.moveTo(27, 0);
+  ctx.lineTo(20, -4);
+  ctx.lineTo(8, -6);
+  ctx.lineTo(-10, -6);
+  ctx.lineTo(-22, -4);
+  ctx.lineTo(-27, 0);
+  ctx.lineTo(-22, 4);
+  ctx.lineTo(-10, 6);
+  ctx.lineTo(8, 6);
+  ctx.lineTo(20, 4);
   ctx.closePath();
+  ctx.fillStyle = '#cfd4d9';
   ctx.fill();
-
-  // 圆形机头进气口
-  ctx.beginPath();
-  ctx.arc(14, 0, 2.6, 0, TAU);
-  ctx.fillStyle = '#2b2b2b';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(14, 0, 1.3, 0, TAU);
-  ctx.fillStyle = '#cfd8dc';
-  ctx.fill();
+  ctx.stroke();
 
   // 座舱
-  ctx.fillStyle = '#d9f2ff';
-  ctx.fillRect(3, -2, 7, 4);
+  ctx.beginPath();
+  ctx.ellipse(10, -8, 7, 3.5, 0, 0, TAU);
+  ctx.fillStyle = '#8fd3e8';
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillRect(6, -10, 4, 1);
+
+  // 机头圆形进气口
+  ctx.beginPath();
+  ctx.ellipse(26, 0, 2.4, 3.6, 0, 0, TAU);
+  ctx.fillStyle = '#23272b';
+  ctx.fill();
+  ctx.strokeStyle = '#8f969c';
+  ctx.stroke();
 
   // 尾喷口与尾焰
-  ctx.fillStyle = '#2b2b2b';
-  ctx.fillRect(-18, -2, 3, 4);
-  ctx.fillStyle = '#ffb300';
-  ctx.fillRect(-21, -2, 3, 4);
-
-  // 翼面红星
+  ctx.fillStyle = '#2b2f34';
+  ctx.fillRect(-29, -2, 3, 4);
+  ctx.fillStyle = '#ff9d00';
+  ctx.fillRect(-34, -2, 5, 4);
   ctx.fillStyle = '#ffd54f';
-  for (const s of [-1, 1]) ctx.fillRect(-7, s * 9, 2, 2);
+  ctx.fillRect(-32, -1, 3, 2);
+
+  // 红星
+  const star = ['.###.', '#####', '.###.', '.#.#.'];
+  ctx.fillStyle = '#e53935';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 5; c++) {
+      if (star[r][c] === '#') ctx.fillRect(-17 + c, -3 + r, 1, 1);
+    }
+  }
 
   ctx.restore();
 }
@@ -1344,13 +1358,13 @@ function draw() {
   drawAmbient();
 
   if (state === 'title') {
-    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, -Math.PI / 2, 1);
+    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 1, 0, 1);
   } else {
     for (const f of flares) drawFlare(f);
     for (const m of missiles) drawMissile(m);
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
-      drawPlane(player.x, player.y, player.angle, blink ? 0.25 : 1);
+      drawPlane(player.x, player.y, player.face, player.pitch, blink ? 0.25 : 1);
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
