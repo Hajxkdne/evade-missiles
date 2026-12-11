@@ -224,7 +224,8 @@ addEventListener('resize', fit);
 fit();
 
 /* ---------- 玩家飞机 ---------- */
-const PLAYER_R = 28;
+const PLAYER_HALF_W = 40;
+const PLAYER_HALF_H = 16;
 
 /* ---------- 运行时状态 ---------- */
 let state = 'title';        // title | play | dead
@@ -280,8 +281,7 @@ function startGame() {
     flareCd: 0,
     vx: 0,
     vy: 0,
-    face: 1,
-    pitch: 0,
+    face: -1,
   };
   missiles = [];
   flares = [];
@@ -792,16 +792,14 @@ function step(dt) {
     player.vx = (mx / len) * CFG.player.speed;
     player.vy = (my / len) * CFG.player.speed;
     if (mx) player.face = mx > 0 ? 1 : -1;
-    player.pitch = my * 0.28;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
   } else {
     player.vx = 0;
     player.vy = 0;
-    player.pitch = 0;
   }
-  player.x = clamp(player.x, INNER.x + PLAYER_R, INNER.r - PLAYER_R);
-  player.y = clamp(player.y, INNER.y + PLAYER_R, INNER.b - PLAYER_R);
+  player.x = clamp(player.x, INNER.x + PLAYER_HALF_W, INNER.r - PLAYER_HALF_W);
+  player.y = clamp(player.y, INNER.y + PLAYER_HALF_H, INNER.b - PLAYER_HALF_H);
 
   // 诱饵：侧向抛射 + 缓慢下落
   for (const f of flares) {
@@ -925,100 +923,124 @@ function drawAmbient() {
   ctx.globalAlpha = 1;
 }
 
-/* 银色歼-5侧视像素图；face=±1 左右镜像，pitch 为俯仰 */
-function drawPlane(x, y, face, pitch, alpha) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(face, 1);
-  ctx.rotate(pitch);
-  ctx.globalAlpha = alpha;
+/* 银色歼-5侧视像素图：先画在 36×24 低分辨率画布，再 2× 最近邻放大，保持硬边像素风 */
+const planeSprite = document.createElement('canvas');
+planeSprite.width = 36;
+planeSprite.height = 24;
+const planeCtx = planeSprite.getContext('2d');
 
+function paintPlane(g) {
   // 机腹后掠翼
-  ctx.beginPath();
-  ctx.moveTo(7, 3);
-  ctx.lineTo(-10, 18);
-  ctx.lineTo(-19, 17);
-  ctx.lineTo(-10, 4);
-  ctx.closePath();
-  ctx.fillStyle = '#aab0b6';
-  ctx.fill();
-  ctx.strokeStyle = '#2f353a';
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  g.beginPath();
+  g.moveTo(7, 3);
+  g.lineTo(-10, 18);
+  g.lineTo(-19, 17);
+  g.lineTo(-10, 4);
+  g.closePath();
+  g.fillStyle = '#aab0b6';
+  g.fill();
+  g.strokeStyle = '#2f353a';
+  g.stroke();
 
   // 后掠平尾
-  ctx.beginPath();
-  ctx.moveTo(-19, 0);
-  ctx.lineTo(-30, 5);
-  ctx.lineTo(-31, 3);
-  ctx.lineTo(-22, 0);
-  ctx.closePath();
-  ctx.fillStyle = '#b4bac0';
-  ctx.fill();
-  ctx.stroke();
+  g.beginPath();
+  g.moveTo(-19, 0);
+  g.lineTo(-30, 5);
+  g.lineTo(-31, 3);
+  g.lineTo(-22, 0);
+  g.closePath();
+  g.fillStyle = '#b4bac0';
+  g.fill();
+  g.stroke();
 
   // 大后掠垂尾
-  ctx.beginPath();
-  ctx.moveTo(-8, -4);
-  ctx.lineTo(-17, -19);
-  ctx.lineTo(-24, -18);
-  ctx.lineTo(-22, -4);
-  ctx.closePath();
-  ctx.fillStyle = '#c7ccd1';
-  ctx.fill();
-  ctx.stroke();
+  g.beginPath();
+  g.moveTo(-8, -4);
+  g.lineTo(-17, -19);
+  g.lineTo(-24, -18);
+  g.lineTo(-22, -4);
+  g.closePath();
+  g.fillStyle = '#c7ccd1';
+  g.fill();
+  g.stroke();
 
   // 机身
-  ctx.beginPath();
-  ctx.moveTo(27, 0);
-  ctx.lineTo(20, -4);
-  ctx.lineTo(8, -6);
-  ctx.lineTo(-10, -6);
-  ctx.lineTo(-22, -4);
-  ctx.lineTo(-27, 0);
-  ctx.lineTo(-22, 4);
-  ctx.lineTo(-10, 6);
-  ctx.lineTo(8, 6);
-  ctx.lineTo(20, 4);
-  ctx.closePath();
-  ctx.fillStyle = '#cfd4d9';
-  ctx.fill();
-  ctx.stroke();
+  g.beginPath();
+  g.moveTo(27, 0);
+  g.lineTo(20, -4);
+  g.lineTo(8, -6);
+  g.lineTo(-10, -6);
+  g.lineTo(-22, -4);
+  g.lineTo(-27, 0);
+  g.lineTo(-22, 4);
+  g.lineTo(-10, 6);
+  g.lineTo(8, 6);
+  g.lineTo(20, 4);
+  g.closePath();
+  g.fillStyle = '#cfd4d9';
+  g.fill();
+  g.stroke();
 
   // 座舱
-  ctx.beginPath();
-  ctx.ellipse(10, -8, 7, 3.5, 0, 0, TAU);
-  ctx.fillStyle = '#8fd3e8';
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.fillRect(6, -10, 4, 1);
+  g.beginPath();
+  g.ellipse(10, -8, 7, 3.5, 0, 0, TAU);
+  g.fillStyle = '#8fd3e8';
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#d9f2ff';
+  g.fillRect(6, -10, 4, 1);
 
   // 机头圆形进气口
-  ctx.beginPath();
-  ctx.ellipse(26, 0, 2.4, 3.6, 0, 0, TAU);
-  ctx.fillStyle = '#23272b';
-  ctx.fill();
-  ctx.strokeStyle = '#8f969c';
-  ctx.stroke();
+  g.beginPath();
+  g.ellipse(26, 0, 2.4, 3.6, 0, 0, TAU);
+  g.fillStyle = '#23272b';
+  g.fill();
+  g.strokeStyle = '#8f969c';
+  g.stroke();
 
   // 尾喷口与尾焰
-  ctx.fillStyle = '#2b2f34';
-  ctx.fillRect(-29, -2, 3, 4);
-  ctx.fillStyle = '#ff9d00';
-  ctx.fillRect(-34, -2, 5, 4);
-  ctx.fillStyle = '#ffd54f';
-  ctx.fillRect(-32, -1, 3, 2);
+  g.fillStyle = '#2b2f34';
+  g.fillRect(-29, -2, 3, 4);
+  g.fillStyle = '#ff9d00';
+  g.fillRect(-34, -2, 5, 4);
+  g.fillStyle = '#ffd54f';
+  g.fillRect(-32, -1, 3, 2);
+}
 
-  // 红星
-  const star = ['.###.', '#####', '.###.', '.#.#.'];
-  ctx.fillStyle = '#e53935';
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 5; c++) {
-      if (star[r][c] === '#') ctx.fillRect(-17 + c, -3 + r, 1, 1);
-    }
+function buildPlaneSprite() {
+  planeCtx.clearRect(0, 0, 36, 24);
+  planeCtx.save();
+  planeCtx.translate(18, 12);
+  planeCtx.scale(0.5, 0.5);
+  planeCtx.lineWidth = 2;
+  paintPlane(planeCtx);
+  planeCtx.restore();
+  // 低分辨率红星
+  planeCtx.fillStyle = '#e53935';
+  planeCtx.fillRect(10, 10, 2, 2);
+}
+buildPlaneSprite();
+
+const PLANE_ART = 'data:image/png;base64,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';
+const planeArt = new Image();
+planeArt.src = PLANE_ART;
+
+function drawPlane(x, y, face, alpha) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(-face, 1); // 原图机头朝左
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = false;
+  if (planeArt.complete && planeArt.naturalWidth) {
+    const w = 80;
+    const h = w * planeArt.naturalHeight / planeArt.naturalWidth;
+    ctx.drawImage(planeArt, -w / 2, -h / 2, w, h);
+  } else {
+    ctx.save();
+    ctx.scale(-1, 1);
+    ctx.drawImage(planeSprite, -36, -24, 72, 48);
+    ctx.restore();
   }
-
   ctx.restore();
 }
 
@@ -1358,13 +1380,13 @@ function draw() {
   drawAmbient();
 
   if (state === 'title') {
-    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 1, 0, 1);
+    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, -1, 1);
   } else {
     for (const f of flares) drawFlare(f);
     for (const m of missiles) drawMissile(m);
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
-      drawPlane(player.x, player.y, player.face, player.pitch, blink ? 0.25 : 1);
+      drawPlane(player.x, player.y, player.face, blink ? 0.25 : 1);
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
