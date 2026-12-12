@@ -600,13 +600,13 @@ function spawnMissile() {
 }
 
 /* 玩家/诱饵是否落在导弹的三角包线内（角度 + 距离）。
-   等价于二维点乘判定 cos(夹角) >= cos(半角)，这里用 atan2 更直白。 */
-function seekerSees(m, tx, ty) {
+   默认用 m.halfAngle；捕获时传窄视场 m.drawHalfAngle。 */
+function seekerSees(m, tx, ty, half = m.halfAngle) {
   const dx = tx - m.x;
   const dy = ty - m.y;
   const d2 = dx * dx + dy * dy;
   if (d2 > m.fovLen * m.fovLen || d2 < 1) return false;
-  return Math.abs(norm(Math.atan2(dy, dx) - m.heading)) <= m.halfAngle;
+  return Math.abs(norm(Math.atan2(dy, dx) - m.heading)) <= half;
 }
 
 /* ---------- 导弹更新 ---------- */
@@ -670,7 +670,11 @@ function updateMissile(m, dt) {
           if (seekerSees(m, f.x, f.y)) { target = f; break; }
         }
       }
-      if (!target && seekerSees(m, player.x, player.y)) target = player;
+      if (!target) {
+        // 捕获只能用 20° 光学三角形；万向架弹已锁定后才用 60° 万向架极限保持跟踪
+        const tracking = m.type === 'gimbal' && m.locked && m.target === player;
+        if (seekerSees(m, player.x, player.y, tracking ? m.halfAngle : m.drawHalfAngle)) target = player;
+      }
       m.target = target;
       m.locked = !!target;
 
