@@ -1534,15 +1534,6 @@ function draw() {
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
       drawPlane(player.x, player.y, player.dir, blink ? 0.25 : 1);
-      if (player.boosting) {
-        const bd = PLANE_DIRS[player.dir] || PLANE_DIRS.l;
-        const bx = player.x - Math.cos(bd.ang) * 24;
-        const by = player.y - Math.sin(bd.ang) * 24;
-        ctx.fillStyle = '#66e0ff';
-        ctx.fillRect(bx - 3, by - 2, 6, 4);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bx - 1, by - 1, 3, 2);
-      }
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
