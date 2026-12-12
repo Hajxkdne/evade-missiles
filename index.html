@@ -1146,7 +1146,7 @@ const NEW_PLANE_CX = 829;
 const NEW_PLANE_CY = 337;
 const NEW_PLANE_BODY_W = 1658;
 
-function drawPlane(x, y, dir, alpha) {
+function drawPlane(x, y, dir, alpha, boosting) {
   const d = PLANE_DIRS[dir] || PLANE_DIRS.l;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
@@ -1156,9 +1156,9 @@ function drawPlane(x, y, dir, alpha) {
   ctx.imageSmoothingEnabled = false;
   if (planeArt.complete && planeArt.naturalWidth) {
     const scale = 62 / NEW_PLANE_BODY_W;
-    const dw = planeArt.naturalWidth * scale;
-    const dh = planeArt.naturalHeight * scale;
-    ctx.drawImage(planeArt, -NEW_PLANE_CX * scale, -NEW_PLANE_CY * scale, dw, dh);
+    const sw = boosting ? planeArt.naturalWidth : NEW_PLANE_BODY_W;
+    const sh = planeArt.naturalHeight;
+    ctx.drawImage(planeArt, 0, 0, sw, sh, -NEW_PLANE_CX * scale, -NEW_PLANE_CY * scale, sw * scale, sh * scale);
   } else {
     ctx.save();
     ctx.scale(-1, 1);
@@ -1532,13 +1532,13 @@ function draw() {
   drawAmbient();
 
   if (state === 'title') {
-    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 'l', 1);
+    drawPlane(INNER.cx, INNER.cy - 48 + Math.sin(clock * 2.2) * 4, 'l', 1, false);
   } else {
     for (const f of flares) drawFlare(f);
     for (const m of missiles) drawMissile(m);
     if (state === 'play') {
       const blink = player.inv > 0 && Math.floor(clock * 22) % 2 === 0;
-      drawPlane(player.x, player.y, player.dir, blink ? 0.25 : 1);
+      drawPlane(player.x, player.y, player.dir, blink ? 0.25 : 1, player.boosting);
     }
     drawParticles();
     if (debug && state === 'play') drawDebug();
