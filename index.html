@@ -139,7 +139,7 @@ const CFG = {
        这比“一扭就直飞”更接近真实导引头，也让先进弹更难甩。 */
     memory: { fixed: 0.2, gimbal: 0.5 },
 
-    damage: { fixed: 1, gimbal: 2 },
+    damage: { fixed: 1, gimbal: 1 },
     life: 9.0,
     hitHalfLen: 24,    // 导弹受击胶囊半长
 
@@ -711,6 +711,17 @@ function updateMissile(m, dt) {
     }
   }
 
+  // 老式弹追到热焰弹：近炸自毁，不伤玩家
+  if (m.target && m.target !== player) {
+    const noseX = m.x + Math.cos(m.heading) * 27;
+    const noseY = m.y + Math.sin(m.heading) * 27;
+    if (dist(noseX, noseY, m.target.x, m.target.y) < 12) {
+      boom(m.x, m.y, false);
+      m.dead = true;
+      return;
+    }
+  }
+
   m.trail.unshift({ x: m.x, y: m.y });
   if (m.trail.length > 14) m.trail.pop();
 
@@ -1222,6 +1233,12 @@ function drawMissile(m) {
     ctx.fillRect(-27, -2, 54, 4);
   }
 
+  // 二代弹识别带
+  if (m.type === 'gimbal') {
+    ctx.fillStyle = '#2f8fff';
+    ctx.fillRect(-2, -3, 4, 6);
+  }
+
   ctx.restore();
 }
 
@@ -1410,8 +1427,8 @@ function drawTitle() {
   ctx.font = '12px ' + FONT;
   ctx.fillStyle = '#cfe0ee';
   ctx.fillText('SEEKER CONE = LOCK ZONE — STAY OUTSIDE', x, INNER.cy + 126);
-  ctx.fillText('OLD: FIXED CONE, FOOLED BY FLARES', x, INNER.cy + 144);
-  ctx.fillText('NEW: GIMBAL SEEKER, CLOSES EYES ON FLARES', x, INNER.cy + 162);
+  ctx.fillText('BASIC: FIXED CONE, FOOLED BY FLARES', x, INNER.cy + 144);
+  ctx.fillText('ADVANCED: GIMBAL SEEKER, CLOSES EYES ON FLARES', x, INNER.cy + 162);
   ctx.fillText('AFTER FIRST INPUT: KEEPS FLYING IN LAST DIRECTION', x, INNER.cy + 180);
 
   if (Math.floor(clock * 1.6) % 2 === 0) {
